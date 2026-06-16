@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """
-Colab-friendly training + testing script for watermark detection with Ultralytics YOLO.
-
-Supports multiple types (tiktok, sora, etc.) via --type argument.
+Colab-friendly training + testing script for YOLO with Ultralytics.
 
 Usage in Colab:
 1) Upload this script and your dataset folder (or a zip of it).
 2) Install dependencies:
    !pip install -q ultralytics pyyaml
 3) Run:
-   !python colab_train_yolo.py --type tiktok
-   !python colab_train_yolo.py --type sora
+   !python colab_train_yolo.py --name mymodel
 """
 
 from __future__ import annotations
@@ -22,19 +19,6 @@ from typing import Optional
 
 import yaml
 from ultralytics import YOLO
-
-
-# Type-specific defaults
-TYPE_DEFAULTS = {
-    "tiktok": {
-        "dataset_dir": Path("yolo_tiktok_dataset"),
-        "run_name": "tiktok_wm",
-    },
-    "sora": {
-        "dataset_dir": Path("yolo_sora_dataset"),
-        "run_name": "sora_wm",
-    },
-}
 
 
 def prepare_dataset_yaml(dataset_dir: Path) -> Path:
@@ -137,20 +121,19 @@ def train_and_test(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Train and test a YOLO watermark detector in Colab."
+        description="Train and test a YOLO model in Colab."
     )
     parser.add_argument(
-        "--type",
+        "--name",
         type=str,
-        default="tiktok",
-        choices=list(TYPE_DEFAULTS.keys()),
-        help="Dataset type. Sets defaults for dataset-dir and run-name.",
+        required=True,
+        help="Name for this run. Sets defaults for dataset-dir and run-name.",
     )
     parser.add_argument(
         "--dataset-dir",
         type=Path,
         default=None,
-        help="Path to dataset folder. Default depends on --type.",
+        help="Path to dataset folder. Default: yolo_<name>_dataset.",
     )
     parser.add_argument(
         "--model",
@@ -192,7 +175,7 @@ def parse_args() -> argparse.Namespace:
         "--run-name",
         type=str,
         default=None,
-        help="Run name under project dir. Default depends on --type.",
+        help="Run name under project dir. Default: <name>.",
     )
     parser.add_argument(
         "--test-source",
@@ -211,10 +194,9 @@ def parse_args() -> argparse.Namespace:
 
 def main():
     args = parse_args()
-    type_defaults = TYPE_DEFAULTS[args.type]
 
-    dataset_dir = (args.dataset_dir or type_defaults["dataset_dir"]).resolve()
-    run_name = args.run_name or type_defaults["run_name"]
+    dataset_dir = (args.dataset_dir or Path(f"yolo_{args.name}_dataset")).resolve()
+    run_name = args.run_name or args.name
 
     train_and_test(
         dataset_dir=dataset_dir,

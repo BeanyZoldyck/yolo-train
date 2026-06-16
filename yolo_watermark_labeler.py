@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
 """
-Interactive YOLO data generator for watermark bounding boxes.
-
-Supports multiple video source types via --type (default: tiktok).
+Interactive YOLO data generator for bounding box labeling.
 
 Features:
 - Iterates through all image/video files in an input folder.
-- For videos, extracts frames (ratio-based or all frames depending on type).
+- For videos, extracts every Nth frame (controlled by --frame-step).
 - GUI drag-to-draw bounding box (OpenCV window).
 - Saves YOLO labels and dataset structure ready for training.
-
-Types:
-  tiktok  - extracts frames at 10% and 80% of video length (default)
-  sora    - extracts all frames (or every Nth via --frame-step)
 """
 
 from __future__ import annotations
@@ -30,21 +24,6 @@ import numpy as np
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
-
-TYPE_DEFAULTS = {
-    "tiktok": {
-        "input_dir": Path("."),
-        "class_name": "tiktok_watermark",
-        "all_frames": False,
-        "frame_step": 1,
-    },
-    "sora": {
-        "input_dir": Path("benchmarks/sora"),
-        "class_name": "sora_watermark",
-        "all_frames": True,
-        "frame_step": 1,
-    },
-}
 
 
 @dataclass
@@ -179,9 +158,7 @@ def yolo_line(box_xyxy: Tuple[int, int, int, int], w: int, h: int, class_id: int
 
 def extract_video_frames(
     video_path: Path,
-    ratios: Tuple[float, float] = (0.1, 0.8),
-    all_frames: bool = False,
-    frame_step: int = 1,
+    frame_step: int = 10,
 ) -> List[Sample]:
     samples: List[Sample] = []
     cap = cv2.VideoCapture(str(video_path))
@@ -195,31 +172,20 @@ def extract_video_frames(
         cap.release()
         return samples
 
-    if all_frames:
-        for fi in range(0, frame_count, frame_step):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
-            ok, frame = cap.read()
-            if not ok or frame is None:
-                continue
-            name = f"{video_path.stem}_f{fi:06d}"
-            samples.append(Sample(name=name, image=frame, source=video_path))
-    else:
-        for ratio in ratios:
-            fi = min(frame_count - 1, max(0, int(round((frame_count - 1) * ratio))))
-            cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
-            ok, frame = cap.read()
-            if not ok or frame is None:
-                print(f"Could not read frame {fi} from {video_path}")
-                continue
-            name = f"{video_path.stem}_f{int(ratio * 100):02d}"
-            samples.append(Sample(name=name, image=frame, source=video_path))
+    for fi in range(0, frame_count, frame_step):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+        ok, frame = cap.read()
+        if not ok or frame is None:
+            continue
+        name = f"{video_path.stem}_f{fi:06d}"
+        samples.append(Sample(name=name, image=frame, source=video_path))
 
     cap.release()
     return samples
 
 
 def collect_samples(
-    input_dir: Path, all_frames: bool = False, frame_step: int = 1,
+    input_dir: Path, frame_step: int = 10,
 ) -> List[Sample]:
     samples: List[Sample] = []
     files = sorted([p for p in input_dir.iterdir() if p.is_file()])
@@ -233,7 +199,7 @@ def collect_samples(
             samples.append(Sample(name=path.stem, image=img, source=path))
         elif ext in VIDEO_EXTS:
             samples.extend(
-                extract_video_frames(path, all_frames=all_frames, frame_step=frame_step)
+                extract_video_frames(path, frame_step=frame_step)
             )
     return samples
 
@@ -320,27 +286,25 @@ def split_and_save(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Interactive YOLO label generator for watermark bounding boxes."
+        description="Interactive YOLO label generator for bounding box labeling."
     )
     parser.add_argument(
-        "--type",
+        "--name",
         type=str,
-        default="tiktok",
-        choices=list(TYPE_DEFAULTS.keys()),
-        help="Source type. Sets defaults for input-dir, class-name, and frame extraction. "
-             "Output goes to yolo_<type>_dataset unless --output-dir is set.",
+        required=True,
+        help="Name for this dataset. Sets defaults for output-dir and class-name.",
     )
     parser.add_argument(
         "--input-dir",
         type=Path,
-        default=None,
-        help="Folder containing source images/videos. Default depends on --type.",
+        required=True,
+        help="Folder containing source images/videos.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
-        help=f"Output YOLO dataset directory. Default: yolo_<type>_dataset.",
+        help="Output YOLO dataset directory. Default: yolo_<name>_dataset.",
     )
     parser.add_argument(
         "--class-id",
@@ -352,13 +316,13 @@ def parse_args() -> argparse.Namespace:
         "--class-name",
         type=str,
         default=None,
-        help="Class name for dataset.yaml. Default depends on --type.",
+        help="Class name for dataset.yaml. Default: <name>.",
     )
     parser.add_argument(
         "--frame-step",
         type=int,
-        default=None,
-        help="Extract every Nth frame when type uses all_frames. Default: 1.",
+        default=10,
+        help="Extract every Nth frame from videos. Default: 10.",
     )
     parser.add_argument(
         "--train-split",
@@ -382,24 +346,22 @@ def parse_args() -> argparse.Namespace:
 
 def main():
     args = parse_args()
-    type_defaults = TYPE_DEFAULTS[args.type]
 
-    input_dir = (args.input_dir or type_defaults["input_dir"]).resolve()
-    output_dir = (args.output_dir or Path(f"yolo_{args.type}_dataset")).resolve()
-    class_name = args.class_name or type_defaults["class_name"]
-    frame_step = args.frame_step or type_defaults["frame_step"]
-    all_frames = type_defaults["all_frames"]
+    input_dir = args.input_dir.resolve()
+    output_dir = (args.output_dir or Path(f"yolo_{args.name}_dataset")).resolve()
+    class_name = args.class_name or args.name
+    frame_step = args.frame_step
 
     if not input_dir.exists() or not input_dir.is_dir():
         raise SystemExit(f"Input directory does not exist: {input_dir}")
     if not (0.0 <= args.train_split <= 1.0):
         raise SystemExit("--train-split must be between 0.0 and 1.0")
 
-    samples = collect_samples(input_dir, all_frames=all_frames, frame_step=frame_step)
+    samples = collect_samples(input_dir, frame_step=frame_step)
     if not samples:
         raise SystemExit(f"No supported images/videos found in: {input_dir}")
 
-    print(f"Type: {args.type} | All frames: {all_frames} | Frame step: {frame_step}")
+    print(f"Name: {args.name} | Frame step: {frame_step}")
     print(f"Found {len(samples)} sample(s) to review.")
     print("Instructions: draw a box, then press S/Enter to save, N to skip, Q to quit.")
 
