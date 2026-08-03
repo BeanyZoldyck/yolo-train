@@ -5,6 +5,8 @@ Two scripts for the full YOLO object-detection workflow:
 1. `yolo_watermark_labeler.py` — interactive GUI to draw bounding boxes and build a YOLO-format dataset from images or videos.
 2. `colab_train_yolo.py` — train, validate, run inference, and package artifacts in Google Colab using Ultralytics.
 
+`colab_train_yolo.ipynb` is a ready-to-run Colab notebook that wraps the training script: upload a dataset zip, set config, train, and download the results.
+
 ## Requirements
 
 - Python 3.10+
@@ -65,7 +67,11 @@ Supported inputs: `.jpg .jpeg .png .bmp .webp` (images) and `.mp4 .mov .avi .mkv
 
 ## 2. Train in Colab
 
-Upload the script and your dataset folder, then:
+**Option A — notebook (recommended):** open `colab_train_yolo.ipynb` in Colab
+(`File > Upload notebook` or open via GitHub). Run the cells in order: install deps,
+upload a dataset zip, set config, train, download `_artifacts.zip`.
+
+**Option B — script:** upload the script and your dataset folder, then:
 
 ```python
 !pip install -q ultralytics pyyaml
@@ -98,8 +104,8 @@ After training it prints validation metrics, runs inference on `--test-source` i
 # 1. Label
 python yolo_watermark_labeler.py --name logo --input-dir raw_photos
 
-# 2. Train (in Colab)
-!python colab_train_yolo.py --name logo --epochs 50 --test-source test_video.mp4
+# 2. Train — Option A: run colab_train_yolo.ipynb in Colab
+#          Option B: !python colab_train_yolo.py --name logo --epochs 50 --test-source test_video.mp4
 
-# 3. Download yolo_logo_dataset/logo_artifacts.zip from Colab
+# 3. Download logo_artifacts.zip from Colab
 ```
