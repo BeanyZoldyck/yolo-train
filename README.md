@@ -1,5 +1,7 @@
 # YOLO Train
 
+![Demo](images/demo.png)
+
 Two scripts for the full YOLO object-detection workflow:
 
 1. `yolo_watermark_labeler.py` — interactive GUI to draw bounding boxes and build a YOLO-format dataset from images or videos.
