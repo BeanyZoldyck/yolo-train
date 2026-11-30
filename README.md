@@ -1,4 +1,4 @@
-# YOLO Train
+# YOLO Tune
 
 ![Demo](images/demo.png)
 
